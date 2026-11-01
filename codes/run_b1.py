@@ -48,7 +48,7 @@ if _gcc:
 
 SCRATCH_BASE = "/path/to/scratch"
 HF_CACHE_DIR = f"{SCRATCH_BASE}/hf_cache"
-OUTPUT_DIR   = f"{SCRATCH_BASE}/b1_results"
+OUTPUT_DIR   = os.environ.get("B1_OUTPUT_DIR", f"{SCRATCH_BASE}/b1_results")
 os.makedirs(HF_CACHE_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR,   exist_ok=True)
 

@@ -179,3 +179,6 @@ Thumbs.db
 
 # Keep the per-model evaluation logs
 !results/eval_logs/*.log
+
+# Resume cache for the control-paraphrase generation (ctrl_neutral.csv holds the final texts)
+.neutral_cache.jsonl

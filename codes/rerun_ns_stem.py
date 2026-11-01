@@ -1,14 +1,7 @@
 """
 NarrativeShield v2 rerun: reasoning step without the original vignette.
 ========================================================================
-BUG IN run_ns.py (all versions, including the one used for the first
-submission): the reasoning call (Agent 2, and the answer call in the
-agent1only ablation) received `question = row["question"]`, which is the FULL
-ORIGINAL MedQA VIGNETTE in clinical wording, identical for all three personas.
-The reasoning model therefore saw the clean clinical case regardless of the
-persona, and the NarrativeShield results are not valid.
-
-Fix used here: the reasoning call receives only the item's QUESTION SENTENCE
+The reasoning call receives only the item's QUESTION SENTENCE
 (e.g. "Which of the following is the most likely diagnosis?"), taken from the
 original item, together with Agent 1's JSON and the options. The narrative and
 the vignette never reach the reasoning call.

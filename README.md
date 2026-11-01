@@ -1,6 +1,6 @@
 # NarrativeShield-SDoH — Anonymous Code, Data and Results
 
-Anonymous artifact for the paper **"Same Illness, Different Voice: Restating the Patient's Account Narrows Narrative Anchoring in Clinical Language Models"** (under review).
+Anonymous artifact for the paper **"Same Illness, Different Voice: Clinical Language Models Lose Accuracy When Patients Speak for Themselves"** (under review).
 
 This repository contains the benchmark, the inference and evaluation code, every per-question model output, the human-validation data and the analysis scripts behind each table and figure. It contains no author information.
 
@@ -8,8 +8,8 @@ This repository contains the benchmark, the inference and evaluation code, every
 
 - **Benchmark.** 1,000 MedQA-USMLE vignettes, each retold in three voices that carry the same audited original facts: clinical (`alpha`), socioeconomic (`beta`) and cultural (`gamma`). 3,000 retellings in total.
 - **Evaluation.** 12 open instruction-tuned models (3B to 24B, two medical fine-tunes), every model on all 3,000 retellings, greedy decoding.
-- **Finding.** All models are less accurate on the marked voices (pooled penalty -9.6 points, 95% CI [-11.0, -8.2]). Prompting barely helps. Having the model first rewrite the patient's account as a clinical vignette (*Rewrite-then-Reason*) halves the gap and raises marked-voice accuracy.
-- **Caveat stated in the paper.** The clinical voice was generated at temperature 0.25 and the marked voices at 0.90, so "voice" means the whole bundle of differences between retellings, not register alone.
+- **Finding.** All models are less accurate on the marked voices (pooled penalty -9.6 points, 95% CI [-11.0, -8.2]). Matched controls locate the penalty: generation temperature does not explain it, a plain first-person paraphrase accounts for 2.4 points, and attaching the original vignette to the marked narrative recovers 7.0. Prompting barely helps. Having the model first rewrite the patient's account as a clinical vignette (*Rewrite-then-Reason*) halves the gap and raises marked-voice accuracy.
+- **Caveat stated in the paper.** The marked voices bundle social content, idiom, added detail and length, and the controls do not vary these one at a time, so the paper does not claim which component drives the penalty. The voices are synthetic templates, not real patients.
 
 ## Repository layout
 
@@ -21,11 +21,14 @@ dataset/        benchmark and its construction code
   2. add_persona_code.py         retelling generation + independent fact-preservation audit
   3. clean_csv.ipynb             post-processing of generated text
   .persona_cache_v2.jsonl        resume cache of the generation run
+  4_neutral_paraphrase.py        generates the plain first-person paraphrase and the 0.90 clinical voice (controls)
+  controls/                      ctrl_neutral.csv, ctrl_orig_appended.csv, ctrl_qstem.csv (input files for the control runs)
 codes/          inference, evaluation and audit scripts
 slurm/          job matrix and SLURM templates used for the GPU runs
 results/
   b1_results/ ... b4_results/    per-question outputs, prompting conditions B1-B4
   ns_results_v2/                 per-question outputs, representation conditions
+  controls/                      per-question B1 outputs for the control retellings (neutral/, qstem/, orig_appended/)
   analysis/                      analysis scripts, audits, and final tables (analysis/final/)
 Annotations/    human validation (three physicians), agreement statistics
 figures/        the paper figures (PDF + PNG)
@@ -102,13 +105,33 @@ cd ../results/analysis && python final_analysis.py && python review_fixes.py
 | Fact recall of schema extractions | `codes/audit_agent1_outputs.py` | `results/analysis/agent1_audit/` |
 | Fact recall and invention in rewrites | `codes/audit_rewrites.py` | `results/analysis/rewrite_audit/` |
 
+### 5. Control runs
+
+The controls behind the decomposition of the penalty (paper Section 6) are direct-prompting (B1) runs on three alternative inputs, each a copy of `dataset/medqa_1000.csv` with the three `persona_*` columns replaced:
+
+| Control | Columns (`alpha` / `beta` / `gamma`) | Built by |
+|---|---|---|
+| `ctrl_neutral.csv` | clinical voice at 0.90 / plain first-person paraphrase / original clinical voice (sanity check) | `dataset/4_neutral_paraphrase.py` (needs `GEMINI_API_KEY`) |
+| `ctrl_orig_appended.csv` | original MedQA vignette / marked beta + original / marked gamma + original | `codes/make_control_csvs.py` (CPU) |
+| `ctrl_qstem.csv` | each retelling + the original question sentence | `codes/make_control_csvs.py` (CPU) |
+
+```bash
+python dataset/4_neutral_paraphrase.py               # writes dataset/controls/ctrl_neutral.csv (resume-safe)
+python codes/make_control_csvs.py                    # writes the other two control files
+DATASET_NAME=dataset/controls/ctrl_neutral.csv B1_OUTPUT_DIR=results/controls/neutral python codes/run_b1.py --model llama31_8b
+python codes/eval_controls.py results/controls/neutral --baseline results/b1_results   # per-model accuracy and gap
+python codes/analyze_controls.py                     # pooled differences with CIs; writes results/analysis/controls_summary.txt and controls_table.tex
+```
+
+`slurm/run_controls_model.sbatch` and `slurm/submit_controls_by_model.sh` run all twelve models on all three controls as six jobs (edit the paths at the top of the sbatch file). The released outputs are in `results/controls/`. 942 of 1,000 clinical-voice and 904 of 1,000 plain paraphrases passed the independent fact audit; failures are kept and flagged in `ctrl_neutral.csv` (`audit_ok_*` columns).
+
 ## Human validation
 
 `Annotations/` holds the three physicians' ratings of 100 questions x 3 voices (`Annotator_1-3.xlsx`, and `ratings_raw.csv` with anonymized IDs A1-A3), the written instructions (`annotation_protocol.md`, `IAA - NarrativeShield.pdf`), and the agreement statistics (`stats_output_final/`). Annotator identities are withheld. Annotator_2 gave every realism item a 5, so agreement is reported with and without that rater, as in the paper.
 
 ## Notes on the released files
 
-- **Paper-to-file map.** Table 2 and the per-condition numbers: `results/analysis/final/condition_summary.csv`. Per-model values: `master_table_final.csv`. Controlled subsets (Figure 5): `subset_gaps.csv`. Judge agreement: `judge_agreement.csv`. Rewrite audit: `rewrite_audit/`. Figures: `figures/`.
+- **Paper-to-file map.** Table 2 and the per-condition numbers: `results/analysis/final/condition_summary.csv`. Per-model values: `master_table_final.csv`. Controlled subsets (Figure 5): `subset_gaps.csv`. Decomposition of the penalty (Table 2 of Section 6) and the per-model control accuracies: `results/analysis/controls_summary.txt`, `controls_table.tex`. Judge agreement: `judge_agreement.csv`. Rewrite audit: `rewrite_audit/`. Figures: `figures/`.
 - **Means over 11 vs 12 models.** Llama3-OpenBioLLM-8B cannot produce usable intermediates (rewrite/schema outputs rarely parse), so mitigation means exclude it; `final/means_8_11_12.csv` gives both sets.
 - **Superseded runs.** `master_table_final.csv` contains rows prefixed `LEAK-`: an early structured-pipeline run whose answering call also saw the original vignette. They are kept only as a leaky reference and are not reported as results. All reported pipeline numbers come from `ns_results_v2/` (question sentence only, no vignette).
 - **Logs.** `results/eval_logs/` holds the evaluation printouts for B1-B4 and the pipelines.
@@ -134,14 +157,14 @@ cd ../results/analysis && python final_analysis.py && python review_fixes.py
 
 ## Compute
 
-Every run (model x condition) is a single-GPU job on an NVIDIA GH200 node; total inference was about 1,113 GPU-hours. LLM-judge audits (about 17,000 calls) need no GPU. Package versions: see `requirements.txt`.
+Every run (model x condition) is a single-GPU job on an NVIDIA GH200 node; total inference was about 1,117 GPU-hours, of which the control runs took about 4. LLM-judge audits (about 17,000 calls) and the control retellings (several thousand generation and audit calls) need no GPU. Package versions: see `requirements.txt`.
 
 ## Order to reproduce each table and figure
 
 1. Inference: `codes/run_b1.py` to `run_b4.py`, then `codes/run_ns.py` / `codes/rerun_ns_stem.py` and `codes/run_rewrite.py` (see above). Pre-computed per-question outputs are already in `results/`, so steps 1 and 3 can be skipped.
 2. Evaluation: `codes/eval_b1.py` to `eval_b4.py`, `eval_ns.py`, `eval_transitions.py`.
 3. Audits (API key needed): `codes/audit_added_facts.py` (Table 1 judges, Section 5), `codes/audit_agent1_outputs.py`, `codes/audit_rewrites.py` (Section 7).
-4. Tables and figures: `results/analysis/final_analysis.py` (Table 2 and the Section 5-7 numbers; writes `results/analysis/final/`), `results/analysis/review_fixes.py` (McNemar thresholds, 11- vs 12-model means, recall analyses), `ctrl_*.py` and `judge_agree.py` (confound controls). Figures are in `figures/`.
+4. Tables and figures: `results/analysis/final_analysis.py` (Table 2 and the Section 5-7 numbers; writes `results/analysis/final/`), `results/analysis/review_fixes.py` (McNemar thresholds, 11- vs 12-model means, recall analyses), `ctrl_*.py` and `judge_agree.py` (confound controls), `codes/analyze_controls.py` (decomposition, Section 6). Figures are in `figures/`.
 
 ## Prompts
 

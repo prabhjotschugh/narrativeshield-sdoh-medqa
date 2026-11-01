@@ -1,0 +1,35 @@
+Pooled over 12 models, accuracy points, paired by question, 95% CI (bootstrap over questions)
+
+Original B1 marked-voice penalty  (clinical - marked):         +9.6 [+8.2, +11.0]
+Temperature (alpha t=.90 minus alpha t=.25):                   +1.0 [-0.1, +2.2]
+Neutral 1st-person minus clinical alpha (t=.25):               +2.4 [+1.3, +3.4]   <- first-person/length/t=.90 effect, no marked content
+Neutral 1st-person minus clinical alpha (t=.90):               +3.4 [+2.1, +4.7]
+Neutral minus marked (B1 beta,gamma avg), same questions:      +7.2 [+5.8, +8.5]   <- what marked content costs beyond neutral
+Orig vignette alone minus marked:                              +9.1 [+7.8, +10.3]
+Marked + full original appended vs original alone:             +2.1 [+1.3, +2.9]
+Question stem appended: clinical - marked:                     +8.8 [+7.4, +10.2]  (B1 without stem: +9.6 [+8.2, +11.0] )
+
+Audit-passing rows only (861/1000 questions): neutral minus clinical(.25)  +2.0 [+0.9, +3.1]
+Audit failures: alpha_t90 58, neutral 96, either 139
+
+Per-model neutral cost (clinical alpha t=.25 minus neutral), points:
+gemma3_12b           4.0
+llama31_8b           3.0
+llama32_3b           2.8
+medgemma_4b          2.0
+ministral8b          4.1
+mistral7b            1.6
+mistral_small_24b    4.4
+openbiollm_8b       -0.5
+phi4_mini            2.3
+qwen25_14b           2.6
+qwen25_7b            2.6
+qwen3_8b            -0.6
+
+Per-voice (pooled): clinical-vs-voice penalty B1 / appended
+  beta: B1 +8.8 [+7.3, +10.4] | neutral cost (same for both) +2.4 [+1.3, +3.4] | with original attached +1.9 [+1.0, +2.8]
+  gamma: B1 +10.4 [+8.8, +12.0] | neutral cost (same for both) +2.4 [+1.3, +3.4] | with original attached +2.3 [+1.4, +3.2]
+Attaching the original recovers (marked appended - marked B1): +7.0 [+6.1, +7.9]
+models with significant neutral cost (z>1.96): 7 / 12
+models with significant residual with original attached: 5 / 12
+wrote results/analysis/controls_table.tex
